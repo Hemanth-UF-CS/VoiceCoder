@@ -74,7 +74,7 @@ VoiceCoder is a voice-first development platform for VS Code and the browser. It
 **Requirements:** Node 20+, VS Code 1.95+, and Chrome, Edge or Safari for the browser microphone, or ffmpeg for the native one.
 
 ```bash
-git clone https://github.com/S-HEMANTH-REDDY/VoiceCoder.git
+git clone https://github.com/Hemanth-UF-CS/VoiceCoder.git
 cd VoiceCoder
 npm install
 npm run build
