@@ -199,7 +199,7 @@ npm run eval                              # offline evaluation → eval/results/
 npm run eval -- --live                    # + model path (needs an API key)
 ```
 
-CI runs typecheck, unit tests, build, offline eval and VS Code integration tests on every push ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). Progress and decisions are logged in [PROGRESS.md](PROGRESS.md).
+CI runs typecheck, unit tests, build, offline eval and VS Code integration tests on every push ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
 ## Roadmap
 
