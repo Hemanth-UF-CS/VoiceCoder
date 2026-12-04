@@ -1,7 +1,7 @@
 {
   "name": "voicecoder",
   "version": "2.0.0",
-  "description": "VoiceCoder \u2014 from voice to action. A voice-first development platform for VS Code and the browser.",
+  "description": "VoiceCoder — from voice to action. A voice-first development platform for VS Code and the browser.",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -21,7 +21,7 @@
     "esbuild": "^0.25.12",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.12"
   },
   "engines": {
     "node": ">=20"

@@ -1,7 +1,7 @@
 {
   "name": "voicecoder-vscode",
   "displayName": "VoiceCoder",
-  "description": "From voice to action. Speak intentions; VoiceCoder edits, navigates, debugs, tests and commits \u2014 with reversible, reviewable changes.",
+  "description": "From voice to action. Speak intentions; VoiceCoder edits, navigates, debugs, tests and commits — with reversible, reviewable changes.",
   "version": "2.0.0",
   "publisher": "voicecoder",
   "private": true,
@@ -53,7 +53,7 @@
       },
       {
         "command": "voicecoder.typeCommand",
-        "title": "Type a Voice Command\u2026",
+        "title": "Type a Voice Command…",
         "category": "VoiceCoder",
         "icon": "$(keyboard)"
       },
@@ -81,7 +81,7 @@
       },
       {
         "command": "voicecoder.setApiKey",
-        "title": "Set API Key\u2026",
+        "title": "Set API Key…",
         "category": "VoiceCoder"
       },
       {
@@ -176,7 +176,7 @@
             "openai"
           ],
           "default": "anthropic",
-          "markdownDescription": "Model provider for intent classification and code changes. API keys are stored in VS Code Secret Storage (`VoiceCoder: Set API Key\u2026`)."
+          "markdownDescription": "Model provider for intent classification and code changes. API keys are stored in VS Code Secret Storage (`VoiceCoder: Set API Key…`)."
         },
         "voicecoder.llm.model": {
           "type": "string",
@@ -296,7 +296,7 @@
           {
             "id": "mic",
             "title": "Turn on the microphone",
-            "description": "Press \u2325Space (Alt+Space). VoiceCoder opens its microphone page; allow the microphone once.\n[Start listening](command:voicecoder.startListening)",
+            "description": "Press ⌥Space (Alt+Space). VoiceCoder opens its microphone page; allow the microphone once.\n[Start listening](command:voicecoder.startListening)",
             "media": {
               "markdown": "media/walkthrough/mic.md"
             },
@@ -308,7 +308,7 @@
           {
             "id": "try",
             "title": "Say something",
-            "description": "Try \u201ccreate a function that validates an email address\u201d, then \u201cmake it return a reason\u201d, then \u201cundo\u201d.\n[Type a command instead](command:voicecoder.typeCommand)",
+            "description": "Try “create a function that validates an email address”, then “make it return a reason”, then “undo”.\n[Type a command instead](command:voicecoder.typeCommand)",
             "media": {
               "markdown": "media/walkthrough/try.md"
             },
@@ -334,8 +334,8 @@
     "@types/mocha": "^10.0.10",
     "@types/vscode": "~1.95.0",
     "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "^3.6.0",
-    "mocha": "^11.7.0"
+    "@vscode/vsce": "^4.1.1",
+    "mocha": "^12.0.3"
   },
   "repository": {
     "type": "git",
