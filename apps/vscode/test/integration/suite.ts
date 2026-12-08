@@ -332,6 +332,52 @@ export async function run(): Promise<void> {
       await orch.changes.accept();
     });
 
+    it('preserves the editor text when a queued edit has a stale snapshot', async () => {
+      const { replaceDocument } = await import('../../src/editor/changes.js');
+      const ed = await open('src/math.js');
+      const before = ed.document.getText();
+      assert.ok(await ed.edit((builder) => builder.insert(new vscode.Position(0, 0), '// manual edit\n')));
+      const updated = ed.document.getText();
+
+      await assert.rejects(replaceDocument(ed.document, before.replace('a + b', 'a - b'), before), /file changed/i);
+
+      assert.equal(ed.document.getText(), updated);
+    });
+
+    it('allows redo after a created file has already been deleted', async () => {
+      const created = uri('src/generated-for-redo.js');
+      const content = 'export const ready = true;\n';
+      const { tx } = await orch.changes.writeFile(created, content, 'Generate ready flag');
+      await vscode.workspace.fs.delete(created);
+
+      await orch.changes.revert(tx);
+      assert.equal(tx.state, 'undone');
+
+      await orch.changes.redo();
+      assert.equal(Buffer.from(await vscode.workspace.fs.readFile(created)).toString('utf8'), content);
+      await orch.changes.revert(tx);
+    });
+
+    it('undoes and redoes an edit using the editor line endings', async () => {
+      const ed = await open('src/math.js');
+      assert.ok(await ed.edit((builder) => builder.setEndOfLine(vscode.EndOfLine.CRLF)));
+      try {
+        const before = ed.document.getText();
+        const target = 'export const ready = true;\nexport const value = 1;\n';
+        const { tx } = await orch.changes.writeFile(ed.document.uri, target, 'Replace math module');
+        const expected = target.replace(/\n/g, '\r\n');
+        assert.equal(tx.docs[0]?.after, expected);
+        assert.equal(ed.document.getText(), expected);
+
+        await orch.changes.revert(tx);
+        assert.equal(ed.document.getText(), before);
+        await orch.changes.redo();
+        assert.equal(ed.document.getText(), expected);
+      } finally {
+        await ed.edit((builder) => builder.setEndOfLine(vscode.EndOfLine.LF));
+      }
+    });
+
     it('undo restores the exact previous text, and refuses after manual edits', async () => {
       const provider = new ScriptedProvider({
         intent: intent('modify', { scope: 'function' }),
