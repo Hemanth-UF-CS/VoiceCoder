@@ -189,11 +189,7 @@ export class ChangeManager implements vscode.Disposable {
     if (!tx) return 'Nothing to redo.';
     const check = await this.log.canRedo(tx, docStore);
     if (!check.ok) throw new PatchError(check.reason, 'not-found');
-    for (const d of tx.docs) {
-      const uri = vscode.Uri.parse(d.uri);
-      if (d.created) await this.writeNewFile(uri, d.after);
-      else await replaceDocument(await vscode.workspace.openTextDocument(uri), d.after);
-    }
+    await applyTransaction(tx, 'redo');
     this.log.markApplied(tx);
     this.fire();
     return `Redid “${tx.label}”.`;
@@ -202,16 +198,7 @@ export class ChangeManager implements vscode.Disposable {
   async revert(tx: Transaction): Promise<void> {
     const check = await this.log.canUndo(tx, docStore);
     if (!check.ok) throw new PatchError(check.reason, 'not-found');
-    for (const d of [...tx.docs].reverse()) {
-      const uri = vscode.Uri.parse(d.uri);
-      if (d.created) {
-        const we = new vscode.WorkspaceEdit();
-        we.deleteFile(uri, { ignoreIfNotExists: true });
-        await vscode.workspace.applyEdit(we);
-      } else {
-        await replaceDocument(await vscode.workspace.openTextDocument(uri), d.before);
-      }
-    }
+    await applyTransaction(tx, 'undo');
     this.log.markUndone(tx);
     this.clearHighlights();
     this.fire();
@@ -256,14 +243,12 @@ export class ChangeManager implements vscode.Disposable {
   }
 
   private async applyText(doc: vscode.TextDocument, before: string, after: string, label: string): Promise<Transaction> {
-    await replaceDocument(doc, after, before);
-    const actual = doc.getText();
-    if (actual !== after) {
-      // Another edit raced us (format-on-type, an extension). Record what is there so
-      // undo still restores `before` exactly.
-      return this.record(doc, before, actual, label);
-    }
-    return this.record(doc, before, after, label);
+    const eol = doc.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
+    const planned = after.replace(/\r\n|[\r\n]/g, eol);
+    await replaceDocument(doc, planned, before);
+    // A formatter or another edit may have run before VS Code returned.
+    // Keep only our planned result so undo refuses to overwrite the other edit.
+    return this.record(doc, before, planned, label);
   }
 
   private record(doc: vscode.TextDocument, before: string, after: string, label: string): Transaction {
@@ -320,8 +305,63 @@ const docStore = {
   },
 };
 
+async function applyTransaction(tx: Transaction, operation: 'undo' | 'redo'): Promise<void> {
+  const undo = operation === 'undo';
+  const docs = undo ? [...tx.docs].reverse() : tx.docs;
+  const snapshots = await Promise.all(docs.map(async (entry) => {
+    const uri = vscode.Uri.parse(entry.uri);
+    if (entry.created && !undo) return { uri, entry };
+    const doc = entry.created ? await openCreatedDocument(uri) : await vscode.workspace.openTextDocument(uri);
+    return { uri, entry, doc };
+  }));
+  if (undo && snapshots.every(({ doc }) => !doc)) return;
+  const edit = new vscode.WorkspaceEdit();
+  for (const { uri, entry, doc } of snapshots) {
+    if (entry.created && !undo) {
+      edit.createFile(uri, { ignoreIfExists: false, contents: Buffer.from(entry.after, 'utf8') });
+      continue;
+    }
+    // An already removed file needs no edit to undo its creation.
+    if (!doc) continue;
+    if (entry.created) {
+      requireCurrentText(doc, entry.after);
+      edit.deleteFile(uri, { ignoreIfNotExists: true });
+    } else {
+      appendDocumentEdit(edit, doc, undo ? entry.before : entry.after, undo ? entry.after : entry.before);
+    }
+  }
+  await applyWorkspaceEdit(edit);
+}
+
+async function openCreatedDocument(uri: vscode.Uri): Promise<vscode.TextDocument | undefined> {
+  try {
+    await vscode.workspace.fs.stat(uri);
+  } catch (error) {
+    if (error instanceof vscode.FileSystemError && error.code === 'FileNotFound') return undefined;
+    throw error;
+  }
+  return vscode.workspace.openTextDocument(uri);
+}
+
+function requireCurrentText(doc: vscode.TextDocument, expected: string): void {
+  if (doc.isClosed || doc.getText() !== expected) {
+    throw new PatchError('The file changed before the edit could be applied. Your current text was kept.', 'not-found');
+  }
+}
+
 /** Replaces the document content with `target` using the smallest single range. */
 export async function replaceDocument(doc: vscode.TextDocument, target: string, current = doc.getText()): Promise<void> {
+  if (current === target) {
+    requireCurrentText(doc, current);
+    return;
+  }
+  const edit = new vscode.WorkspaceEdit();
+  appendDocumentEdit(edit, doc, target, current);
+  await applyWorkspaceEdit(edit);
+}
+
+function appendDocumentEdit(edit: vscode.WorkspaceEdit, doc: vscode.TextDocument, target: string, current: string): void {
+  requireCurrentText(doc, current);
   if (current === target) return;
   let start = 0;
   const max = Math.min(current.length, target.length);
@@ -332,9 +372,11 @@ export async function replaceDocument(doc: vscode.TextDocument, target: string, 
     endA--;
     endB--;
   }
-  const we = new vscode.WorkspaceEdit();
-  we.replace(doc.uri, new vscode.Range(doc.positionAt(start), doc.positionAt(endA)), target.slice(start, endB));
-  const ok = await vscode.workspace.applyEdit(we);
+  edit.replace(doc.uri, new vscode.Range(doc.positionAt(start), doc.positionAt(endA)), target.slice(start, endB));
+}
+
+async function applyWorkspaceEdit(edit: vscode.WorkspaceEdit): Promise<void> {
+  const ok = await vscode.workspace.applyEdit(edit);
   if (!ok) throw new Error('VS Code rejected the edit (the file may be read-only).');
 }
 
